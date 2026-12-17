@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Табель мастеров</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Табель"><meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#f2f2f7">
+<style>
+html,body{margin:0;height:100%;background:#f2f2f7;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,sans-serif}
+@media(prefers-color-scheme:dark){html,body{background:#000;color:#fff}}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;padding-top:env(safe-area-inset-top);box-sizing:border-box;background:inherit}
+#off{display:none;position:fixed;inset:0;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;background:inherit;z-index:5}
+#off.on{display:flex}#off h1{font-size:28px;margin:0 0 8px}#off button{margin-top:16px;border:0;background:#007aff;color:#fff;font:600 17px inherit;padding:12px 22px;border-radius:14px}
+</style></head><body>
+<div id="off"><div style="font-size:54px">📴</div><h1>Нет связи</h1><div>Портал откроется, когда появится интернет.</div><button onclick="location.reload()">Повторить</button></div>
+<iframe id="f" allow="microphone; camera; clipboard-write; fullscreen" referrerpolicy="no-referrer"></iframe>
+<script src="config.js"></script>
+<script>
+const f=document.getElementById('f'),off=document.getElementById('off');
+function go(){ if(!navigator.onLine){off.classList.add('on');return;} off.classList.remove('on'); if(!f.src||f.src==='about:blank'||f.dataset.dead){ f.src=window.PORTAL_URL; f.dataset.dead=''; } }
+addEventListener('online',go);addEventListener('offline',()=>off.classList.add('on'));
+if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+go();
+</script></body></html>
