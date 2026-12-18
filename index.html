@@ -2,25 +2,63 @@
 <html lang="ru"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Табель мастеров</title>
-<link rel="manifest" href="manifest.webmanifest">
-<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Табель"><meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="theme-color" content="#f2f2f7">
 <style>
-html,body{margin:0;height:100%;background:#f2f2f7;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,sans-serif}
-@media(prefers-color-scheme:dark){html,body{background:#000;color:#fff}}
+html,body{margin:0;height:100%;background:#f2f2f7;font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text",Inter,Roboto,sans-serif;color:#1c1c1e}
+@media(prefers-color-scheme:dark){html,body{background:#000;color:#f2f2f7}}
 iframe{position:fixed;inset:0;width:100%;height:100%;border:0;padding-top:env(safe-area-inset-top);box-sizing:border-box;background:inherit}
-#off{display:none;position:fixed;inset:0;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;background:inherit;z-index:5}
-#off.on{display:flex}#off h1{font-size:28px;margin:0 0 8px}#off button{margin-top:16px;border:0;background:#007aff;color:#fff;font:600 17px inherit;padding:12px 22px;border-radius:14px}
+.ov{display:none;position:fixed;inset:0;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;background:inherit;z-index:5}
+.ov.on{display:flex}.ov h1{font-size:26px;margin:0 0 8px}.ov p{max-width:420px;line-height:1.4}
+.btn{border:0;background:#007aff;color:#fff;font:600 16px -apple-system,Roboto,sans-serif;padding:12px 20px;border-radius:14px;margin:6px;cursor:pointer}.btn.sec{background:rgba(0,122,255,.14);color:#007aff}
+#bar{display:none;position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:9;background:rgba(250,250,252,.96);color:#1c1c1e;border-radius:16px;padding:12px 14px;box-shadow:0 8px 30px rgba(0,0,0,.25);font-size:14px;line-height:1.35}
+#bar.on{display:block}#bar b{display:block;font-size:15px;margin-bottom:2px}
+#dbg{display:none;position:fixed;top:0;left:0;right:0;z-index:20;background:#111;color:#8f8;font:12px/1.5 monospace;padding:8px 10px;white-space:pre-wrap;max-height:50%;overflow:auto}
+#dbg.on{display:block}
 </style></head><body>
-<div id="off"><div style="font-size:54px">📴</div><h1>Нет связи</h1><div>Портал откроется, когда появится интернет.</div><button onclick="location.reload()">Повторить</button></div>
+<div id="off" class="ov"><div style="font-size:54px">📴</div><h1>Нет связи</h1><p>Портал откроется, когда появится интернет.</p><button class="btn" onclick="location.reload()">Повторить</button></div>
+<div id="slow" class="ov"><div style="font-size:54px">⏳</div><h1>Портал не отвечает</h1><p>Если экран долго пустой, проверьте: (1) в таблице «Настройки» ячейка B23 = «Да»; (2) выпущена новая версия развёртывания; (3) в config.js верный адрес, заканчивающийся на /exec.</p><div><button class="btn" onclick="location.reload()">Повторить</button><button class="btn sec" id="direct">Открыть напрямую</button></div></div>
 <iframe id="f" allow="microphone; camera; clipboard-write; fullscreen" referrerpolicy="no-referrer"></iframe>
+<div id="bar"></div><div id="dbg"></div>
 <script src="config.js"></script>
 <script>
-const f=document.getElementById('f'),off=document.getElementById('off');
-function go(){ if(!navigator.onLine){off.classList.add('on');return;} off.classList.remove('on'); if(!f.src||f.src==='about:blank'||f.dataset.dead){ f.src=window.PORTAL_URL; f.dataset.dead=''; } }
-addEventListener('online',go);addEventListener('offline',()=>off.classList.add('on'));
-if('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(()=>{});
+const $=id=>document.getElementById(id), f=$('f'), isStandalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+const LS={g:k=>{try{return localStorage.getItem(k)||''}catch(e){return ''}},s:(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}}};
+const BASE=window.PORTAL_URL||'', ready={ok:false}; const dbg=location.search.indexOf('debug')>=0; const log=[];
+function say(m){ if(!dbg) return; log.push(m); $('dbg').classList.add('on'); $('dbg').textContent=log.join('\n'); }
+function url(){ const d=LS.g('tabel_dev'); return BASE+(d?(BASE.indexOf('?')<0?'?':'&')+'d='+encodeURIComponent(d):''); }
+let slowT;
+function go(){
+  if(!navigator.onLine){$('off').classList.add('on');return}
+  $('off').classList.remove('on');
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec/.test(BASE)){ $('slow').classList.add('on'); $('slow').querySelector('p').textContent='В config.js не указан адрес портала. Откройте config.js и впишите адрес вида https://script.google.com/macros/s/…/exec'; say('PORTAL_URL не задан: '+BASE); return }
+  f.src=url(); clearTimeout(slowT); slowT=setTimeout(()=>{ if(!ready.ok){ $('slow').classList.add('on'); say('нет сигнала ready от портала за 15 с'); } },15000);
+  $('direct').onclick=()=>{ location.href=BASE; };
+}
+addEventListener('online',go); addEventListener('offline',()=>$('off').classList.add('on'));
+addEventListener('message',e=>{
+  if(!/(^https:\/\/script\.google\.com$)|(\.googleusercontent\.com$)/.test(e.origin)) return;
+  const m=e.data||{}; if(!m.tabel) return; say('сообщение от портала: '+m.tabel);
+  if(m.tabel==='ready'){ ready.ok=true; $('slow').classList.remove('on'); }
+  if(m.tabel==='device'&&/^[a-f0-9]{64}$/.test(m.device||'')) LS.s('tabel_dev',m.device);
+  if(m.tabel==='device_clear') LS.s('tabel_dev','');
+});
+/* установка */
+let dp=null; const bar=$('bar');
+function showBar(t,b){ if(isStandalone()||LS.g('tabel_bar')) return; bar.innerHTML='<b>'+t+'</b>'+b+'<div style="text-align:right;margin-top:6px"><button class="btn sec" id="x" style="padding:8px 14px;font-size:14px">Закрыть</button></div>'; bar.classList.add('on'); $('x').onclick=()=>{bar.classList.remove('on');LS.s('tabel_bar','1')}; }
+addEventListener('beforeinstallprompt',e=>{ e.preventDefault(); dp=e; say('beforeinstallprompt: можно установить'); showBar('Установить приложение','Добавьте «Табель» на главный экран.<div><button class="btn" id="inst" style="padding:8px 14px;font-size:14px">Установить</button></div>'); const i=$('inst'); if(i) i.onclick=()=>{ dp.prompt(); dp.userChoice.finally(()=>bar.classList.remove('on')); }; });
+addEventListener('appinstalled',()=>{bar.classList.remove('on');say('установлено')});
+const ua=navigator.userAgent, ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1), android=/Android/.test(ua);
+setTimeout(()=>{ if(isStandalone()||dp) return;
+  if(ios){ const safari=/Safari/.test(ua)&&!/CriOS|FxiOS|EdgiOS|Telegram|Instagram|FBAN|VK/.test(ua);
+    showBar('Установить на iPhone', safari?'Нажмите «Поделиться» <b style="display:inline">⎋</b> внизу экрана → «На экран “Домой”».':'Откройте эту страницу в Safari (не во встроенном браузере мессенджера) → «Поделиться» → «На экран “Домой”».'); }
+  else if(android) showBar('Установить на Android','Откройте меню браузера ⋮ → «Установить приложение» (или «Добавить на главный экран»). Если пункта нет — откройте страницу в Chrome и обновите её.');
+},4000);
+if('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').then(r=>say('service worker: ок, scope '+r.scope)).catch(e=>say('service worker: ОШИБКА '+e));
+if(dbg){ say('https: '+(location.protocol==='https:')); fetch('manifest.json').then(r=>r.json()).then(m=>say('manifest: ок, иконок '+m.icons.length)).catch(e=>say('manifest: ОШИБКА '+e)); say('standalone: '+isStandalone()); say('устройство: '+(LS.g('tabel_dev')?'сохранено':'нет')); }
 go();
 </script></body></html>
